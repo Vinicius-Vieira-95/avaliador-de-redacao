@@ -22,7 +22,7 @@ export class AvaliacaoService {
 
 export function mensagemDeErro(erro: HttpErrorResponse): string {
   if (erro.status === 0) {
-    return 'Não foi possível conectar ao servidor. Verifique se o backend está rodando na porta 8080.';
+    return 'Não foi possível conectar ao servidor. Verifique sua internet e tente de novo em instantes.';
   }
   const mensagem = erro.error?.mensagem;
   return typeof mensagem === 'string' && mensagem

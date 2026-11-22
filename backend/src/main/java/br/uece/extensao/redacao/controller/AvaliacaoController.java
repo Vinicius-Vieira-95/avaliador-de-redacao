@@ -11,7 +11,10 @@ import org.springframework.web.bind.annotation.RestController;
 import br.uece.extensao.redacao.config.OpenAiProperties;
 import br.uece.extensao.redacao.dto.AvaliacaoRequest;
 import br.uece.extensao.redacao.dto.AvaliacaoResponse;
+import br.uece.extensao.redacao.exception.RedacaoInvalidaException;
 import br.uece.extensao.redacao.service.AvaliacaoService;
+import br.uece.extensao.redacao.service.LimiteDeUso;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 
 @RestController
@@ -20,15 +23,26 @@ public class AvaliacaoController {
 
     private final AvaliacaoService avaliacaoService;
     private final OpenAiProperties openAiProperties;
+    private final LimiteDeUso limiteDeUso;
 
-    public AvaliacaoController(AvaliacaoService avaliacaoService, OpenAiProperties openAiProperties) {
+    public AvaliacaoController(AvaliacaoService avaliacaoService, OpenAiProperties openAiProperties,
+            LimiteDeUso limiteDeUso) {
         this.avaliacaoService = avaliacaoService;
         this.openAiProperties = openAiProperties;
+        this.limiteDeUso = limiteDeUso;
     }
 
     @PostMapping("/avaliacoes")
-    public AvaliacaoResponse avaliar(@Valid @RequestBody AvaliacaoRequest request) {
-        return avaliacaoService.avaliar(request);
+    public AvaliacaoResponse avaliar(@Valid @RequestBody AvaliacaoRequest request, HttpServletRequest http) {
+        String ip = ipDoCliente(http);
+        limiteDeUso.registrar(ip);
+        try {
+            return avaliacaoService.avaliar(request);
+        } catch (RedacaoInvalidaException e) {
+            // Texto curto ou longo demais não chega à IA: não conta no limite.
+            limiteDeUso.devolver(ip);
+            throw e;
+        }
     }
 
     @GetMapping("/status")
@@ -36,5 +50,20 @@ public class AvaliacaoController {
         return Map.of(
                 "iaConfigurada", openAiProperties.chaveConfigurada(),
                 "modelo", openAiProperties.model());
+    }
+
+    /**
+     * IP de quem fez a requisição. Atrás do proxy da hospedagem (Render e similares), o IP original
+     * chega no cabeçalho X-Forwarded-For; o primeiro endereço da lista é o do navegador.
+     */
+    static String ipDoCliente(HttpServletRequest http) {
+        String encaminhado = http.getHeader("X-Forwarded-For");
+        if (encaminhado != null && !encaminhado.isBlank()) {
+            String primeiro = encaminhado.split(",")[0].strip();
+            if (!primeiro.isEmpty()) {
+                return primeiro;
+            }
+        }
+        return http.getRemoteAddr();
     }
 }

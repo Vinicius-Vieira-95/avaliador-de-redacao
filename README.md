@@ -67,6 +67,9 @@ Abra http://localhost:4200. O `ng serve` repassa as chamadas `/api` para o backe
 | `OPENAI_MODEL`    | `gpt-5-mini`                 | Modelo usado na correção                    |
 | `OPENAI_BASE_URL` | `https://api.openai.com/v1`  | URL base da API                             |
 | `CORS_ORIGENS`    | `http://localhost:4200`      | Origens do front autorizadas (vírgula)      |
+| `PORT`            | `8080`                       | Porta HTTP (o Render define sozinho)        |
+| `LIMITE_POR_IP_HORA` | `10`                      | Avaliações por hora para cada IP (0 desliga) |
+| `LIMITE_TOTAL_DIA`   | `200`                     | Avaliações por dia somando todos (0 desliga) |
 
 Limites de tamanho do texto e timeout ficam em `backend/src/main/resources/application.properties`.
 
@@ -79,12 +82,32 @@ cd frontend && npm test -- --watch=false   # Vitest
 
 ## Build de produção
 
+O `Dockerfile` na raiz gera uma imagem única: compila o Angular, coloca o resultado dentro do `.jar` do Spring Boot (em `static/`) e roda tudo numa porta só. Front e API ficam na mesma URL, sem CORS.
+
 ```bash
-cd backend && ./gradlew bootJar     # gera build/libs/avaliador-redacao-enem-0.1.0.jar
+docker build -t corretor-enem .
+docker run -p 8080:10000 -e PORT=10000 -e OPENAI_API_KEY=sk-... corretor-enem
+# abra http://localhost:8080
+```
+
+Sem Docker, separadamente:
+
+```bash
+cd backend && ./gradlew bootJar     # gera build/libs/app.jar
 cd frontend && npm run build        # gera dist/frontend/browser
 ```
 
-O front gerado é estático e pode ser publicado em qualquer hospedagem; basta incluir o endereço dele em `CORS_ORIGENS` e apontar `/api` para o backend.
+## Publicar na web (Render)
+
+1. **Limite de gasto na OpenAI.** Em platform.openai.com, defina um limite mensal de gasto para a chave do projeto. É a proteção definitiva dos créditos; os limites da aplicação (`LIMITE_POR_IP_HORA`, `LIMITE_TOTAL_DIA`) zeram quando ela reinicia.
+2. **Conta no Render.** Crie em render.com, entrando com a conta do GitHub.
+3. **Novo serviço.** *New → Web Service*, escolha este repositório. Confirme *Language: Docker* (o Render acha o `Dockerfile` da raiz), *Branch: main* e *Instance Type: Free*.
+4. **Variáveis de ambiente.** Em *Environment Variables*, adicione `OPENAI_API_KEY` com a chave. Não defina `PORT`: o Render já faz isso.
+5. **Health check.** Em *Advanced → Health Check Path*, coloque `/api/status`.
+6. **Deploy.** Clique em *Deploy Web Service*. O primeiro build leva alguns minutos; nos logs, espere a linha `Started AvaliadorRedacaoApplication`.
+7. **Teste.** Abra a URL `https://<nome-do-serviço>.onrender.com` e avalie a redação de exemplo.
+
+A cada `git push` na `main`, o Render refaz o deploy sozinho. No plano gratuito o serviço dorme depois de 15 minutos sem acesso e leva cerca de um minuto para acordar: antes de uma apresentação, abra o site alguns minutos antes.
 
 ## Arquitetura
 
@@ -109,6 +132,7 @@ Angular (localhost:4200)
 - **`LocalizadorDeTrechos`** — quando o modelo cita um trecho com pequenas diferenças (aspas tipográficas, espaços, maiúsculas, acento perdido, aspas ou ponto final em volta), encontra o fragmento correspondente e devolve-o como está no texto original, para que o destaque funcione.
 - **`OpenAiAvaliador`** — repete a chamada uma vez quando a OpenAI responde 5xx, diferencia "sem créditos" de "limite de requisições" no erro 429 e avisa quando a resposta vem truncada.
 - **`TratadorDeErros`** — toda falha, inclusive inesperada, chega ao front no formato `{ "mensagem": ... }`.
+- **`LimiteDeUso`** — limita as avaliações por IP (janela móvel de uma hora) e o total do dia (zera à meia-noite de Brasília); acima do limite a API responde `429` com a mensagem para o estudante. Texto recusado por tamanho não conta.
 - **`AvaliadorIA`** — interface; trocar de provedor exige só uma nova implementação.
 
 ### Frontend (`frontend/src/app`)
