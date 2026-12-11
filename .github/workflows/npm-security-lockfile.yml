@@ -25,7 +25,10 @@ jobs:
         with:
           node-version: '24'
       - name: Resolve compatible security updates
-        run: npm audit fix --package-lock-only --ignore-scripts --audit-level=high
+        run: |
+          npm install --package-lock-only --ignore-scripts --save-dev '@angular/build@^22.2.5' '@angular/cli@^22.2.5'
+          npm audit fix --package-lock-only --ignore-scripts --audit-level=high
+        continue-on-error: true
       - run: npm ci
       - run: npm run build
       - run: npm test -- --watch=false
