@@ -240,3 +240,6 @@ Flyway V4 cria plano, assinatura, saldo_credito e movimentacao_credito. Free (1/
 
 ## Sprint 06 — Mercado Pago (experimental)
 Configure MP_ENABLED=true somente em homologação após definir MP_ACCESS_TOKEN, MP_WEBHOOK_SECRET e MP_BACK_URL HTTPS. Configure webhook POST /api/pagamentos/webhook para subscription_authorized_payment exclusivamente. Checkout POST /api/pagamentos/checkout exige JWT. O webhook valida HMAC e consulta fatura, pagamento e assinatura diretamente; apenas pagamento aprovado BRL 19,90 libera Pro. Vigência de um mês a partir da aprovação; saldo civil mantém créditos consumidos. Repetição do evento atualiza o mesmo pagamento. Não habilitar produção antes de validar sandbox, cancelamentos, estornos, eventos fora de ordem, reconciliação de checkout interrompido, expiração e concorrência. Não há cancelamento pelo aplicativo nem recuperação automática de checkout. Testes não executados.
+
+## Sprint 07 — Qualidade da IA
+Avaliação determinística offline, sem G-Eval ou LLM juiz. Consulte [quality/README.md](quality/README.md). Dataset de exemplo sintético; calibração humana real pendente. Logs de latência e sucesso complementam a telemetria de custo.

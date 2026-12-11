@@ -94,9 +94,18 @@ public class OpenAiAvaliador implements AvaliadorIA {
                                 "strict", true,
                                 "schema", schemaAvaliacao)));
 
-        RespostaChat resposta = chamar(corpo);
-        monitor.registrar(properties.model(), resposta == null ? null : resposta.usage());
-        return extrairAvaliacao(resposta);
+        long inicio = System.nanoTime();
+        boolean sucesso = false;
+        try {
+            RespostaChat resposta = chamar(corpo);
+            monitor.registrar(properties.model(), resposta == null ? null : resposta.usage());
+            var avaliacao = extrairAvaliacao(resposta);
+            sucesso = true;
+            return avaliacao;
+        } finally {
+            log.info("ai_quality model={} success={} latency_ms={}", properties.model(), sucesso,
+                    java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-inicio));
+        }
     }
 
     /** Envia a requisição, repetindo uma vez se a OpenAI estiver momentaneamente instável (HTTP 5xx). */
