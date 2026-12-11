@@ -17,6 +17,16 @@
 
 @if (auth.sessao(); as sessao) {
 <div class="sessao">Olá, {{sessao.nome}} <button type="button" (click)="auth.sair()">Sair</button></div>
+<section class="painel" aria-label="Planos e créditos">
+  <h2>Meu plano</h2>
+  @if(saldo(); as s){<p>{{s.plano}} — {{s.disponiveis}} de {{s.limite}} correções disponíveis. Renovação: {{s.renovaEm}}</p>}
+  @if(erroSaldo()){<p role="alert">{{erroSaldo()}}</p>}
+  <button type="button" (click)="atualizarSaldo()">Atualizar créditos</button>
+  @for(p of planos();track p.codigo){
+    <p>{{p.codigo}} · {{p.creditos}} correções/mês · R$ {{(p.precoCentavos/100).toFixed(2).replace('.',',')}}
+    @if(p.codigo==='PRO'){<small>Contratação em breve</small>}</p>
+  }
+</section>
 <section class="painel" aria-label="Histórico de redações">
   <h2>Minhas redações</h2>
   <button type="button" (click)="listarHistorico()" [disabled]="carregandoHistorico()">Atualizar</button>
