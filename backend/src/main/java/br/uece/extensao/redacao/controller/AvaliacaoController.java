@@ -47,7 +47,7 @@ public class AvaliacaoController {
 
     @PostMapping("/avaliacoes")
     public AvaliacaoResponse avaliar(@Valid @RequestBody AvaliacaoRequest request, HttpServletRequest http, @AuthenticationPrincipal Jwt jwt) {
-        String ip = ipDoCliente(http);
+        String ip = jwt == null ? ipDoCliente(http) : "usuario:" + jwt.getSubject();
         limiteDeUso.registrar(ip);
         CreditoService.Reserva reserva = null;
         br.uece.extensao.redacao.dto.AvaliacaoResponse resultado;
