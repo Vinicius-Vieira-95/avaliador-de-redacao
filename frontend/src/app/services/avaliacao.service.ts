@@ -28,6 +28,7 @@ export class AvaliacaoService {
     return this.http.get<HistoricoDetalhe>(`${this.baseUrl}/historico/${id}`);
   }
 
+  checkout():Observable<{url:string}>{return this.http.post<{url:string}>(`${this.baseUrl}/pagamentos/checkout`,{});}
   creditos():Observable<SaldoCredito>{return this.http.get<SaldoCredito>(`${this.baseUrl}/creditos`);}
   planos():Observable<PlanoCredito[]>{return this.http.get<PlanoCredito[]>(`${this.baseUrl}/planos`);}
   status(): Observable<StatusIA> {

@@ -63,6 +63,12 @@ export class App implements OnInit {
   protected readonly saldo = signal<SaldoCredito|null>(null);
   protected readonly planos = signal<PlanoCredito[]>([]);
   protected readonly erroSaldo = signal('');
+  protected contratando = signal(false);
+  protected contratar():void {
+    if(this.contratando())return;
+    const sessao=this.auth.sessao();this.contratando.set(true);
+    this.avaliacaoService.checkout().subscribe({next:r=>{this.contratando.set(false);if(this.auth.sessao()===sessao)window.location.assign(r.url);},error:()=>{this.contratando.set(false);this.erroSaldo.set("Checkout indisponível. Tente novamente mais tarde.");}});
+  }
   protected atualizarSaldo():void {
     const sessao=this.auth.sessao();
     if(!sessao)return;

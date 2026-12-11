@@ -32,7 +32,7 @@ public class SecurityConfig {
         return http.cors(withDefaults()).csrf(c->c.disable())
             .sessionManagement(s->s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(r->r
-                .requestMatchers(HttpMethod.POST,"/api/auth/cadastro","/api/auth/login").permitAll()
+                .requestMatchers(HttpMethod.POST,"/api/auth/cadastro","/api/auth/login","/api/pagamentos/webhook").permitAll()
                 .requestMatchers(HttpMethod.GET,"/api/status").permitAll()
                 .requestMatchers("/api/**").authenticated()
                 .anyRequest().permitAll())
