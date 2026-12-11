@@ -3,7 +3,7 @@ import { Component, computed, inject, OnInit, signal, effect } from '@angular/co
 import { FormularioRedacao } from './components/formulario-redacao/formulario-redacao';
 import { ResultadoAvaliacao } from './components/resultado-avaliacao/resultado-avaliacao';
 import { AvaliacaoRequest, StatusIA } from './models/avaliacao.model';
-import { AvaliacaoService, HistoricoPagina } from './services/avaliacao.service';
+import { AvaliacaoService, HistoricoPagina, SaldoCredito, PlanoCredito } from './services/avaliacao.service';
 import { AvaliacaoSalva, mesmoTema } from './utils/armazenamento';
 
 import { AuthService } from './services/auth.service';
@@ -60,8 +60,24 @@ export class App implements OnInit {
     });
   }
 
+  protected readonly saldo = signal<SaldoCredito|null>(null);
+  protected readonly planos = signal<PlanoCredito[]>([]);
+  protected readonly erroSaldo = signal('');
+  protected atualizarSaldo():void {
+    const sessao=this.auth.sessao();
+    if(!sessao)return;
+    this.erroSaldo.set('');
+    this.avaliacaoService.creditos().subscribe({
+      next:s=>{if(this.auth.sessao()===sessao)this.saldo.set(s);},
+      error:()=>{if(this.auth.sessao()===sessao)this.erroSaldo.set('Não foi possível consultar os créditos.');}
+    });
+    this.avaliacaoService.planos().subscribe({
+      next:p=>{if(this.auth.sessao()===sessao)this.planos.set(p);},
+      error:()=>{if(this.auth.sessao()===sessao)this.erroSaldo.set('Não foi possível consultar os planos.');}
+    });
+  }
   constructor() {
-    effect(() => { const sessao=this.auth.sessao(); this.salva.set(null); this.historico.set(null); this.erroHistorico.set(''); this.erro.set(''); this.carregando.set(false); this.carregandoHistorico.set(false); if(sessao) this.listarHistorico(); });
+    effect(() => { const sessao=this.auth.sessao(); this.salva.set(null); this.historico.set(null); this.erroHistorico.set(''); this.erro.set(''); this.carregando.set(false); this.carregandoHistorico.set(false); this.saldo.set(null); this.planos.set([]); this.erroSaldo.set(''); if(sessao){this.listarHistorico();this.atualizarSaldo();} });
   }
 
   ngOnInit(): void {
@@ -89,6 +105,7 @@ export class App implements OnInit {
         const nova: AvaliacaoSalva = { tema: request.tema, texto: request.texto, avaliacao: resposta, anterior };
         this.salva.set(nova);
         this.listarHistorico();
+        this.atualizarSaldo();
 
         this.carregando.set(false);
         if (window.innerWidth <= 900) {
@@ -98,6 +115,7 @@ export class App implements OnInit {
       error: (e: Error) => {
         if (this.auth.sessao() !== sessao) return;
         this.erro.set(e.message);
+        this.atualizarSaldo();
         this.carregando.set(false);
       },
     });

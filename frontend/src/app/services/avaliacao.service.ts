@@ -8,6 +8,8 @@ export interface HistoricoResumo { id: number; tema: string; notaTotal: number; 
 export interface HistoricoPagina { itens: HistoricoResumo[]; pagina: number; temProxima: boolean; }
 export interface HistoricoDetalhe { id: number; tema: string; texto: string; avaliacao: AvaliacaoResponse; }
 
+export interface SaldoCredito { plano:string; limite:number; disponiveis:number; renovaEm:string; }
+export interface PlanoCredito { codigo:string; creditos:number; precoCentavos:number; }
 @Injectable({ providedIn: 'root' })
 export class AvaliacaoService {
   private readonly http = inject(HttpClient);
@@ -26,12 +28,15 @@ export class AvaliacaoService {
     return this.http.get<HistoricoDetalhe>(`${this.baseUrl}/historico/${id}`);
   }
 
+  creditos():Observable<SaldoCredito>{return this.http.get<SaldoCredito>(`${this.baseUrl}/creditos`);}
+  planos():Observable<PlanoCredito[]>{return this.http.get<PlanoCredito[]>(`${this.baseUrl}/planos`);}
   status(): Observable<StatusIA> {
     return this.http.get<StatusIA>(`${this.baseUrl}/status`);
   }
 }
 
 export function mensagemDeErro(erro: HttpErrorResponse): string {
+  if (erro.status === 402) return 'Você não possui créditos disponíveis neste mês.';
   if (erro.status === 0) {
     return 'Não foi possível conectar ao servidor. Verifique sua internet e tente de novo em instantes.';
   }
