@@ -225,3 +225,7 @@ FROM consumo_ia GROUP BY 1 ORDER BY 1;
 ```
 
 Execute `cd backend && ./gradlew test`. O teste de integração usa PostgreSQL 17 via Testcontainers e é ignorado sem Docker; os testes unitários não precisam de banco ou créditos da IA. O Dockerfile da aplicação continua válido, mas o container precisa de acesso ao PostgreSQL e das variáveis DB_*; localhost dentro do container não é o host. No Render configure o banco antes de habilitar o deploy desta versão.
+
+## Autenticação (Sprint 03)
+
+Configure JWT_SECRET antes de iniciar o backend: gere 32 bytes aleatórios em Base64 (Ubuntu: `openssl rand -base64 32`; PowerShell: `[Convert]::ToBase64String([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32))`). Não versione o segredo; configure-o no ambiente de produção e use HTTPS. A migration V2 cria usuario. POST /api/auth/cadastro recebe nome, email e senha (12 caracteres no mínimo, até 72 bytes UTF-8); POST /api/auth/login recebe email e senha. Ambos retornam token, expiresIn e nome. Envie Authorization: Bearer TOKEN nas rotas protegidas. GET /api/status permanece público. JWT HS256 expira em 30 minutos; logout remove o token da memória do navegador, não revoga tokens já emitidos. Recarregar exige novo login. Rascunho e avaliação locais foram desabilitados para evitar compartilhamento entre contas; histórico será implementado depois. Antes de lançamento público implemente limitação de tentativas de login/cadastro no gateway, verificação de e-mail, recuperação de senha e política de privacidade. Execute testes backend e frontend antes do merge.

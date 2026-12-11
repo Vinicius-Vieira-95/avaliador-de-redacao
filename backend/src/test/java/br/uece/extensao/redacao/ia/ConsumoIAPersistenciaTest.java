@@ -14,6 +14,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @Testcontainers(disabledWithoutDocker = true)
 @SpringBootTest(properties = {
+    "app.jwt.secret=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
     "openai.pricing.model=teste",
     "openai.pricing.input-usd-per-million=2",
     "openai.pricing.cached-input-usd-per-million=0.5",
