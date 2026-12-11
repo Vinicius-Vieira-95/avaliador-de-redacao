@@ -24,6 +24,8 @@ public class CreditoService {
             (r,n)->new Plano(r.getString(1),r.getInt(2),r.getInt(3)));
     }
     private void preparar(Long usuario,LocalDate mes){
+        jdbc.update("UPDATE assinatura SET plano_codigo=\'FREE\' WHERE usuario_id=? AND plano_codigo=\'PRO\' AND (pro_ate IS NULL OR pro_ate<=CURRENT_TIMESTAMP)",usuario);
+        jdbc.update("UPDATE saldo_credito SET limite=GREATEST(consumidos,1) WHERE usuario_id=? AND periodo=? AND EXISTS(SELECT 1 FROM assinatura WHERE usuario_id=? AND plano_codigo=\'FREE\')",usuario,mes,usuario);
         jdbc.update("""
             INSERT INTO saldo_credito(usuario_id,periodo,limite)
             SELECT a.usuario_id,?,p.creditos FROM assinatura a JOIN plano p ON p.codigo=a.plano_codigo
