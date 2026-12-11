@@ -68,8 +68,8 @@ Abra http://localhost:4200. O `ng serve` repassa as chamadas `/api` para o backe
 | `OPENAI_BASE_URL` | `https://api.openai.com/v1`  | URL base da API                             |
 | `CORS_ORIGENS`    | `http://localhost:4200`      | Origens do front autorizadas (vírgula)      |
 | `PORT`            | `8080`                       | Porta HTTP (o Render define sozinho)        |
-| `LIMITE_POR_IP_HORA` | `10`                      | Avaliações por hora para cada IP (0 desliga) |
-| `LIMITE_TOTAL_DIA`   | `200`                     | Avaliações por dia somando todos (0 desliga) |
+| `LIMITE_POR_IP_HORA` | `1`                       | Avaliações por hora para cada IP (0 desliga) |
+| `LIMITE_TOTAL_DIA`   | `5`                       | Avaliações por dia somando todos (0 desliga) |
 
 Limites de tamanho do texto e timeout ficam em `backend/src/main/resources/application.properties`.
 
@@ -189,3 +189,13 @@ Erros: `400` para entrada inválida (tema vazio, texto curto ou longo demais) e 
 - Pequenas diferenças na citação dos trechos são toleradas, mas se o modelo parafrasear o trecho, o ponto de melhoria aparece sem destaque no texto.
 - Os limites de tamanho (300 a 6000 caracteres) estão duplicados no front (`utils/redacao.ts`) e no backend (`application.properties`); ao alterar um, altere o outro.
 - Não há login nem histórico completo: o navegador guarda só a última avaliação (e a anterior, para comparação).
+
+## Monitoramento de consumo da IA (Sprint 01)
+
+Configure `OPENAI_MAX_COMPLETION_TOKENS` (padrão 8192), `OPENAI_PRICING_MODEL` (mesmo valor de `OPENAI_MODEL`), `OPENAI_INPUT_USD_PER_MILLION`, `OPENAI_CACHED_INPUT_USD_PER_MILLION` e `OPENAI_OUTPUT_USD_PER_MILLION` conforme a tabela vigente do provedor. Tarifas vazias não são tratadas como zero: o custo fica `unknown`.
+
+Cada resposta HTTP bem-sucedida registra `ai_usage` com modelo, tokens de entrada, cache, saída e custo estimado em USD, inclusive quando a avaliação é truncada ou inválida. A fórmula é ((entrada - cache) × tarifa entrada + cache × tarifa cache + saída × tarifa saída) / 1.000.000. Tokens de raciocínio já integram a saída. Ausência de detalhes de cache é estimada como zero cache. Falhas HTTP e timeouts têm consumo desconhecido. Os logs não incluem texto da redação nem corpo de erro do provedor.
+
+O limite de saída não é um teto financeiro mensal. Os valores são estimativas, não faturas; não incluem câmbio, impostos ou chamadas cujo consumo não foi retornado. Nesta sprint não há persistência nem agregação mensal. Alertas de orçamento do provedor não garantem bloqueio de gastos. Mantenha os limites de uso da aplicação e acompanhe a fatura.
+
+Os padrões atuais de `LIMITE_POR_IP_HORA` e `LIMITE_TOTAL_DIA` são 1 e 5, respectivamente.
