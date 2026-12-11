@@ -196,6 +196,32 @@ Configure `OPENAI_MAX_COMPLETION_TOKENS` (padrão 8192), `OPENAI_PRICING_MODEL` 
 
 Cada resposta HTTP bem-sucedida registra `ai_usage` com modelo, tokens de entrada, cache, saída e custo estimado em USD, inclusive quando a avaliação é truncada ou inválida. A fórmula é ((entrada - cache) × tarifa entrada + cache × tarifa cache + saída × tarifa saída) / 1.000.000. Tokens de raciocínio já integram a saída. Ausência de detalhes de cache é estimada como zero cache. Falhas HTTP e timeouts têm consumo desconhecido. Os logs não incluem texto da redação nem corpo de erro do provedor.
 
-O limite de saída não é um teto financeiro mensal. Os valores são estimativas, não faturas; não incluem câmbio, impostos ou chamadas cujo consumo não foi retornado. Nesta sprint não há persistência nem agregação mensal. Alertas de orçamento do provedor não garantem bloqueio de gastos. Mantenha os limites de uso da aplicação e acompanhe a fatura.
+O limite de saída não é um teto financeiro mensal. Os valores são estimativas, não faturas; não incluem câmbio, impostos ou chamadas cujo consumo não foi retornado. A Sprint 02 adiciona persistência; a agregação mensal pode ser consultada por SQL. Alertas de orçamento do provedor não garantem bloqueio de gastos. Mantenha os limites de uso da aplicação e acompanhe a fatura.
 
 Os padrões atuais de `LIMITE_POR_IP_HORA` e `LIMITE_TOTAL_DIA` são 1 e 5, respectivamente.
+
+## PostgreSQL e Flyway (Sprint 02)
+
+O backend agora exige PostgreSQL disponível ao iniciar. Antes de fazer deploy da main, provisione o banco e configure DB_URL (URL JDBC, não URL postgres://), DB_USER e DB_PASSWORD. Em produção use TLS conforme o provedor (por exemplo sslmode=require na URL JDBC). Não exponha o banco à internet.
+
+Desenvolvimento local, na raiz do repositório:
+
+```bash
+export DB_PASSWORD='escolha-uma-senha-local'
+docker compose up -d --wait postgres
+cd backend
+./gradlew bootRun
+```
+
+No PowerShell use `$env:DB_PASSWORD = 'escolha-uma-senha-local'` e `.\\gradlew.bat bootRun`. DB_URL padrão: jdbc:postgresql://localhost:5432/avaliador; DB_USER padrão: avaliador. Se alterar DB_NAME ou DB_PORT no Compose, ajuste DB_URL também. O volume postgres_data preserva os dados. Não execute docker compose down -v se quiser preservá-los.
+
+Flyway executa V1__criar_consumo_ia.sql na inicialização; Hibernate apenas valida o schema. Cada resposta HTTP bem-sucedida da IA gera um registro de consumo, inclusive respostas com uso desconhecido (campos nulos). Falhas HTTP sem usage continuam apenas nos logs. O custo é estimado em USD, com até 12 casas decimais. Falhas de persistência são registradas e não invalidam uma correção já paga; portanto o banco não é um livro financeiro completo. Não são armazenados textos, IPs ou dados de usuários. Ainda não há teto mensal.
+
+```sql
+SELECT date_trunc('month', criado_em AT TIME ZONE 'America/Sao_Paulo') AS mes,
+       COUNT(*) AS registros, COUNT(custo_usd) AS custos_conhecidos,
+       SUM(custo_usd) AS custo_estimado_usd
+FROM consumo_ia GROUP BY 1 ORDER BY 1;
+```
+
+Execute `cd backend && ./gradlew test`. O teste de integração usa PostgreSQL 17 via Testcontainers e é ignorado sem Docker; os testes unitários não precisam de banco ou créditos da IA. O Dockerfile da aplicação continua válido, mas o container precisa de acesso ao PostgreSQL e das variáveis DB_*; localhost dentro do container não é o host. No Render configure o banco antes de habilitar o deploy desta versão.

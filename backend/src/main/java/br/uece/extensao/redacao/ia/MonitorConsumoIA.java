@@ -2,6 +2,9 @@ package br.uece.extensao.redacao.ia;
 
 import java.math.BigDecimal;
 import java.util.Optional;
+import org.springframework.beans.factory.annotation.Autowired;
+import br.uece.extensao.redacao.persistence.ConsumoIARepository;
+import br.uece.extensao.redacao.persistence.ConsumoIA;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -14,6 +17,12 @@ public class MonitorConsumoIA {
     private static final Logger log = LoggerFactory.getLogger(MonitorConsumoIA.class);
     private final String modeloTarifado;
     private final BigDecimal entrada, cache, saida;
+    private ConsumoIARepository repository;
+
+    @Autowired
+    void configurarPersistencia(ConsumoIARepository repository) {
+        this.repository = repository;
+    }
 
     public MonitorConsumoIA(
             @Value("${openai.pricing.model:}") String modeloTarifado,
@@ -61,11 +70,24 @@ public class MonitorConsumoIA {
         return Optional.of(total.movePointLeft(6));
     }
 
+    private void persistir(ConsumoIA consumo) {
+        // Instâncias construídas diretamente nos testes unitários não usam banco.
+        if (repository == null) return;
+        try {
+            repository.saveAndFlush(consumo);
+        } catch (org.springframework.dao.DataAccessException e) {
+            // A chamada à IA já ocorreu; não induzir uma nova cobrança por falha de telemetria.
+            log.error("ai_usage persistence_failed type={}", e.getClass().getSimpleName());
+        }
+    }
+
     void registrar(String modelo, Uso uso) {
         if (!valido(uso)) {
+            persistir(new ConsumoIA(modelo, null, null, null, null));
             log.warn("ai_usage model={} status=unknown", modelo);
             return;
         }
+        persistir(new ConsumoIA(modelo, uso.entrada(), cache(uso), uso.saida(), estimarUsd(modelo, uso).orElse(null)));
         log.info("ai_usage model={} input_tokens={} cached_tokens={} output_tokens={} estimated_usd={}",
                 modelo, uso.entrada(), cache(uso), uso.saida(),
                 estimarUsd(modelo, uso).map(BigDecimal::toPlainString).orElse("unknown"));
