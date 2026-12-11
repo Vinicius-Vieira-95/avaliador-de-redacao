@@ -4,6 +4,10 @@ import { catchError, Observable, throwError } from 'rxjs';
 
 import { AvaliacaoRequest, AvaliacaoResponse, StatusIA } from '../models/avaliacao.model';
 
+export interface HistoricoResumo { id: number; tema: string; notaTotal: number; avaliadoEm: string; }
+export interface HistoricoPagina { itens: HistoricoResumo[]; pagina: number; temProxima: boolean; }
+export interface HistoricoDetalhe { id: number; tema: string; texto: string; avaliacao: AvaliacaoResponse; }
+
 @Injectable({ providedIn: 'root' })
 export class AvaliacaoService {
   private readonly http = inject(HttpClient);
@@ -13,6 +17,13 @@ export class AvaliacaoService {
     return this.http
       .post<AvaliacaoResponse>(`${this.baseUrl}/avaliacoes`, request)
       .pipe(catchError(erro => throwError(() => new Error(mensagemDeErro(erro)))));
+  }
+
+  historico(pagina=0): Observable<HistoricoPagina> {
+    return this.http.get<HistoricoPagina>(`${this.baseUrl}/historico`, {params:{pagina}});
+  }
+  detalhe(id:number): Observable<HistoricoDetalhe> {
+    return this.http.get<HistoricoDetalhe>(`${this.baseUrl}/historico/${id}`);
   }
 
   status(): Observable<StatusIA> {

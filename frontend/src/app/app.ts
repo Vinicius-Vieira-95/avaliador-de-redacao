@@ -3,7 +3,7 @@ import { Component, computed, inject, OnInit, signal, effect } from '@angular/co
 import { FormularioRedacao } from './components/formulario-redacao/formulario-redacao';
 import { ResultadoAvaliacao } from './components/resultado-avaliacao/resultado-avaliacao';
 import { AvaliacaoRequest, StatusIA } from './models/avaliacao.model';
-import { AvaliacaoService } from './services/avaliacao.service';
+import { AvaliacaoService, HistoricoPagina } from './services/avaliacao.service';
 import { AvaliacaoSalva, mesmoTema } from './utils/armazenamento';
 
 import { AuthService } from './services/auth.service';
@@ -32,8 +32,36 @@ export class App implements OnInit {
   protected readonly anterior = computed(() => this.salva()?.anterior ?? null);
   protected readonly textoAvaliado = computed(() => this.salva()?.texto ?? '');
 
+  protected readonly historico = signal<HistoricoPagina|null>(null);
+  protected readonly erroHistorico = signal('');
+  protected readonly carregandoHistorico = signal(false);
+  private consulta = 0;
+
+  protected listarHistorico(pagina=0): void {
+    const sessao=this.auth.sessao();
+    if(!sessao)return;
+    const consulta=++this.consulta;
+    this.carregandoHistorico.set(true);
+    this.erroHistorico.set('');
+    this.avaliacaoService.historico(pagina).subscribe({
+      next: dados=>{if(this.auth.sessao()===sessao && consulta===this.consulta){this.historico.set(dados);this.carregandoHistorico.set(false);}},
+      error:()=>{if(this.auth.sessao()===sessao && consulta===this.consulta){this.erroHistorico.set('Não foi possível carregar o histórico.');this.carregandoHistorico.set(false);}}
+    });
+  }
+
+  protected abrirRedacao(id:number):void {
+    const sessao=this.auth.sessao();
+    if(!sessao || this.carregando())return;
+    this.carregando.set(true);
+    this.erroHistorico.set('');
+    this.avaliacaoService.detalhe(id).subscribe({
+      next:r=>{if(this.auth.sessao()===sessao){this.salva.set({tema:r.tema,texto:r.texto,avaliacao:r.avaliacao,anterior:null});this.carregando.set(false);}},
+      error:()=>{if(this.auth.sessao()===sessao){this.erroHistorico.set('Não foi possível abrir a redação.');this.carregando.set(false);}}
+    });
+  }
+
   constructor() {
-    effect(() => { if (!this.auth.sessao()) { this.salva.set(null); this.erro.set(''); this.carregando.set(false); } });
+    effect(() => { const sessao=this.auth.sessao(); this.salva.set(null); this.historico.set(null); this.erroHistorico.set(''); this.erro.set(''); this.carregando.set(false); this.carregandoHistorico.set(false); if(sessao) this.listarHistorico(); });
   }
 
   ngOnInit(): void {
@@ -60,6 +88,7 @@ export class App implements OnInit {
         const anterior = atual && mesmoTema(atual.tema, request.tema) ? atual.avaliacao : null;
         const nova: AvaliacaoSalva = { tema: request.tema, texto: request.texto, avaliacao: resposta, anterior };
         this.salva.set(nova);
+        this.listarHistorico();
 
         this.carregando.set(false);
         if (window.innerWidth <= 900) {
