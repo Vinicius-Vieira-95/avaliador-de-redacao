@@ -1,6 +1,10 @@
 package br.uece.extensao.redacao.controller;
 
 import java.util.Map;
+import br.uece.extensao.redacao.history.HistoricoService;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.beans.factory.annotation.Autowired;
 
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -32,12 +36,24 @@ public class AvaliacaoController {
         this.limiteDeUso = limiteDeUso;
     }
 
+    private HistoricoService historico;
+
+    @Autowired
+    void configurarHistorico(HistoricoService historico) { this.historico = historico; }
+
     @PostMapping("/avaliacoes")
-    public AvaliacaoResponse avaliar(@Valid @RequestBody AvaliacaoRequest request, HttpServletRequest http) {
+    public AvaliacaoResponse avaliar(@Valid @RequestBody AvaliacaoRequest request, HttpServletRequest http, @AuthenticationPrincipal Jwt jwt) {
         String ip = ipDoCliente(http);
         limiteDeUso.registrar(ip);
         try {
-            return avaliacaoService.avaliar(request);
+            var resultado = avaliacaoService.avaliar(request);
+            if (historico != null) {
+                try { historico.salvar(Long.valueOf(jwt.getSubject()), request, resultado); }
+                catch (org.springframework.dao.DataAccessException e) {
+                    org.slf4j.LoggerFactory.getLogger(AvaliacaoController.class).error("essay_history persistence_failed type={}", e.getClass().getSimpleName());
+                }
+            }
+            return resultado;
         } catch (RedacaoInvalidaException e) {
             // Texto curto ou longo demais não chega à IA: não conta no limite.
             limiteDeUso.devolver(ip);

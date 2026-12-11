@@ -17,6 +17,20 @@
 
 @if (auth.sessao(); as sessao) {
 <div class="sessao">Olá, {{sessao.nome}} <button type="button" (click)="auth.sair()">Sair</button></div>
+<section class="painel" aria-label="Histórico de redações">
+  <h2>Minhas redações</h2>
+  <button type="button" (click)="listarHistorico()" [disabled]="carregandoHistorico()">Atualizar</button>
+  @if (erroHistorico()) { <p role="alert">{{erroHistorico()}}</p> }
+  @if (carregandoHistorico()) { <p>Carregando histórico…</p> }
+  @if (historico(); as pagina) {
+    @for (item of pagina.itens; track item.id) {
+      <p><button type="button" [disabled]="carregando()" (click)="abrirRedacao(item.id)">{{item.tema}} — {{item.notaTotal}} / 1000</button> <small>{{item.avaliadoEm.slice(0,10)}}</small></p>
+    } @empty { <p>Nenhuma redação salva ainda.</p> }
+    <button type="button" [disabled]="pagina.pagina===0 || carregandoHistorico()" (click)="listarHistorico(pagina.pagina-1)">Anterior</button>
+    <span> Página {{pagina.pagina+1}} </span>
+    <button type="button" [disabled]="!pagina.temProxima || carregandoHistorico()" (click)="listarHistorico(pagina.pagina+1)">Próxima</button>
+  }
+</section>
 <main class="layout">
   <app-formulario-redacao
     class="painel entrada"
