@@ -1,6 +1,6 @@
 # Corretor de Redação ENEM — Agente de IA
 
-Protótipo do projeto de **Extensão IV (UECE, 2026.2)** — Francisco Leonardo Marcos Leitão e Vinicius Vieira Carneiro.
+Protótipo do projeto de **Extensão IV (UECE, 2026.2)** —  Vinicius Vieira Carneiro.
 
 O estudante informa o tema e o texto da redação; o agente devolve uma **estimativa de nota pelas cinco competências do ENEM**, a justificativa de cada nota, os pontos fortes e os **trechos exatos** do texto que precisam de melhoria, com sugestão de reescrita. Os trechos apontados aparecem destacados no próprio texto; clicar num ponto de melhoria leva até ele.
 
