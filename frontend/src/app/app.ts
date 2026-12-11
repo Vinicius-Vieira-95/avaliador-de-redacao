@@ -1,20 +1,24 @@
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, inject, OnInit, signal, effect } from '@angular/core';
 
 import { FormularioRedacao } from './components/formulario-redacao/formulario-redacao';
 import { ResultadoAvaliacao } from './components/resultado-avaliacao/resultado-avaliacao';
 import { AvaliacaoRequest, StatusIA } from './models/avaliacao.model';
 import { AvaliacaoService } from './services/avaliacao.service';
-import { AvaliacaoSalva, lerAvaliacaoSalva, mesmoTema, salvarAvaliacao } from './utils/armazenamento';
+import { AvaliacaoSalva, mesmoTema } from './utils/armazenamento';
+
+import { AuthService } from './services/auth.service';
+import { Autenticacao } from './components/autenticacao/autenticacao';
 
 type EstadoStatus = 'verificando' | 'pronto' | 'sem-chave' | 'offline';
 
 @Component({
   selector: 'app-root',
-  imports: [FormularioRedacao, ResultadoAvaliacao],
+  imports: [FormularioRedacao, ResultadoAvaliacao, Autenticacao],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })
 export class App implements OnInit {
+  protected readonly auth = inject(AuthService);
   private readonly avaliacaoService = inject(AvaliacaoService);
 
   protected readonly estadoStatus = signal<EstadoStatus>('verificando');
@@ -23,10 +27,14 @@ export class App implements OnInit {
   protected readonly erro = signal('');
 
   /** Avaliação exibida, restaurada do navegador se a página for recarregada. */
-  private readonly salva = signal<AvaliacaoSalva | null>(lerAvaliacaoSalva());
+  private readonly salva = signal<AvaliacaoSalva | null>(null);
   protected readonly avaliacao = computed(() => this.salva()?.avaliacao ?? null);
   protected readonly anterior = computed(() => this.salva()?.anterior ?? null);
   protected readonly textoAvaliado = computed(() => this.salva()?.texto ?? '');
+
+  constructor() {
+    effect(() => { if (!this.auth.sessao()) { this.salva.set(null); this.erro.set(''); this.carregando.set(false); } });
+  }
 
   ngOnInit(): void {
     this.avaliacaoService.status().subscribe({
@@ -39,23 +47,27 @@ export class App implements OnInit {
   }
 
   protected avaliar(request: AvaliacaoRequest): void {
+    const sessao = this.auth.sessao();
+    if (!sessao) return;
     this.carregando.set(true);
     this.erro.set('');
 
     this.avaliacaoService.avaliar(request).subscribe({
       next: resposta => {
+        if (this.auth.sessao() !== sessao) return;
         // Reescrita do mesmo tema: a avaliação atual passa a ser a referência para comparar.
         const atual = this.salva();
         const anterior = atual && mesmoTema(atual.tema, request.tema) ? atual.avaliacao : null;
         const nova: AvaliacaoSalva = { tema: request.tema, texto: request.texto, avaliacao: resposta, anterior };
         this.salva.set(nova);
-        salvarAvaliacao(nova);
+
         this.carregando.set(false);
         if (window.innerWidth <= 900) {
           setTimeout(() => document.getElementById('resultado')?.scrollIntoView({ behavior: 'smooth' }));
         }
       },
       error: (e: Error) => {
+        if (this.auth.sessao() !== sessao) return;
         this.erro.set(e.message);
         this.carregando.set(false);
       },
