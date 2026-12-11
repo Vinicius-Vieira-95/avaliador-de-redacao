@@ -33,9 +33,11 @@ public class SecurityConfig {
             .sessionManagement(s->s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(r->r
                 .requestMatchers(HttpMethod.POST,"/api/auth/cadastro","/api/auth/login","/api/pagamentos/webhook").permitAll()
-                .requestMatchers(HttpMethod.GET,"/api/status").permitAll()
+                .requestMatchers(HttpMethod.GET,"/api/status","/actuator/health","/actuator/health/liveness","/actuator/health/readiness").permitAll()
+                .requestMatchers("/actuator/**").denyAll()
                 .requestMatchers("/api/**").authenticated()
                 .anyRequest().permitAll())
+            .addFilterBefore(new br.uece.extensao.redacao.auth.AuthThrottle(), org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter.class)
             .oauth2ResourceServer(o->o.jwt(withDefaults())).build();
     }
 }

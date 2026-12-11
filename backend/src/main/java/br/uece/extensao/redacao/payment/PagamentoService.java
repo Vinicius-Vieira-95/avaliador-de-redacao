@@ -45,7 +45,7 @@ public class PagamentoService {
    var users=jdbc.query("SELECT usuario_id FROM assinatura_externa WHERE referencia=? AND gateway_id=? FOR UPDATE",(r,i)->r.getLong(1),ref,assinatura);
    if(users.isEmpty())return;
    long usuario=users.getFirst();
-   jdbc.update("INSERT INTO pagamento_externo(gateway_id,referencia,estado,aprovado_em,valido_ate) VALUES(?,?,?,?,?) ON CONFLICT(gateway_id) DO UPDATE SET estado=EXCLUDED.estado,aprovado_em=EXCLUDED.aprovado_em,valido_ate=EXCLUDED.valido_ate WHERE pagamento_externo.referencia=EXCLUDED.referencia",pagamento,ref,p.path("status").asText(),data,data==null?null:data.plusMonths(1));
+   jdbc.update("INSERT INTO pagamento_externo(gateway_id,referencia,estado,aprovado_em,valido_ate) VALUES(?,?,?,?,?) ON CONFLICT(gateway_id) DO UPDATE SET estado=EXCLUDED.estado,aprovado_em=EXCLUDED.aprovado_em,valido_ate=EXCLUDED.valido_ate WHERE pagamento_externo.referencia=EXCLUDED.referencia",pagamento,ref,ok?"approved":"invalid_or_unapproved",data,data==null?null:data.plusMonths(1));
    jdbc.update("UPDATE assinatura SET pro_ate=(SELECT MAX(valido_ate) FROM pagamento_externo WHERE referencia=? AND estado='approved') WHERE usuario_id=?",ref,usuario);
    jdbc.update("UPDATE assinatura SET plano_codigo=CASE WHEN pro_ate>CURRENT_TIMESTAMP THEN 'PRO' ELSE 'FREE' END WHERE usuario_id=?",usuario);
    jdbc.update("UPDATE saldo_credito SET limite=GREATEST(consumidos,CASE WHEN (SELECT plano_codigo FROM assinatura WHERE usuario_id=?)='PRO' THEN 10 ELSE 1 END) WHERE usuario_id=? AND periodo=?",usuario,usuario,LocalDate.now(ZoneId.of("America/Sao_Paulo")).withDayOfMonth(1));
