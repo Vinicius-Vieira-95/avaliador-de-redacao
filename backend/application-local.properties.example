@@ -4,6 +4,6 @@
 OPENAI_API_KEY=sk-coloque-sua-chave-aqui
 
 # Opcionais
-# OPENAI_MODEL=gpt-5-mini
+# OPENAI_MODEL=gpt-5.4-mini
 # LIMITE_POR_IP_HORA=10
 # LIMITE_TOTAL_DIA=200

@@ -64,7 +64,7 @@ Abra http://localhost:4200. O `ng serve` repassa as chamadas `/api` para o backe
 | Variável          | Padrão                       | Descrição                                   |
 |-------------------|------------------------------|---------------------------------------------|
 | `OPENAI_API_KEY`  | —                            | Chave da OpenAI (obrigatória)               |
-| `OPENAI_MODEL`    | `gpt-5-mini`                 | Modelo usado na correção                    |
+| `OPENAI_MODEL`    | `gpt-5.4-mini`               | Modelo usado na correção                    |
 | `OPENAI_BASE_URL` | `https://api.openai.com/v1`  | URL base da API                             |
 | `CORS_ORIGENS`    | `http://localhost:4200`      | Origens do front autorizadas (vírgula)      |
 | `PORT`            | `8080`                       | Porta HTTP (o Render define sozinho)        |
