@@ -1,7 +1,5 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { signal } from '@angular/core';
-import { AuthService } from './services/auth.service';
 import { TestBed } from '@angular/core/testing';
 
 import { App } from './app';
@@ -34,41 +32,20 @@ function preencherEEnviar(el: HTMLElement, temaValor: string, textoValor: string
 
 describe('App', () => {
   let http: HttpTestingController;
-  const sessao = signal<{token:string; expiresIn:number; nome:string}|null>(null);
-  function responderConsultas(): void {
-    http.match(r => r.url === '/api/historico').forEach(r => r.flush({itens:[], pagina:0, temProxima:false}));
-    http.match('/api/creditos').forEach(r => r.flush({plano:'PRO', limite:10, disponiveis:9, renovaEm:'2027-01-01'}));
-    http.match('/api/planos').forEach(r => r.flush([]));
-  }
-  afterEach(() => { responderConsultas(); http.verify(); });
 
   beforeEach(async () => {
     localStorage.clear();
-    sessao.set({token:'teste', expiresIn:1800, nome:'Estudante'});
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideHttpClient(), provideHttpClientTesting(), {provide: AuthService, useValue: {sessao, sair: () => sessao.set(null)}}],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
-  });
-
-  it('não exibe formulário sem autenticação', async () => {
-    sessao.set(null);
-    const fixture = TestBed.createComponent(App);
-    await fixture.whenStable();
-    http.expectOne('/api/status').flush({iaConfigurada:true, modelo:'x'});
-    await fixture.whenStable();
-    expect(fixture.nativeElement.querySelector('#tema')).toBeNull();
-    expect(fixture.nativeElement.querySelector('app-autenticacao')).not.toBeNull();
-    http.expectNone(r => r.url === '/api/historico');
   });
 
   it('mostra o status da IA', async () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     http.expectOne('/api/status').flush({ iaConfigurada: true, modelo: 'gpt-teste' });
-    responderConsultas();
-    await fixture.whenStable();
     await fixture.whenStable();
 
     expect(fixture.nativeElement.querySelector('.status').textContent).toContain('gpt-teste');
@@ -78,8 +55,6 @@ describe('App', () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     http.expectOne('/api/status').flush({ iaConfigurada: true, modelo: 'gpt-teste' });
-    responderConsultas();
-    await fixture.whenStable();
 
     const el: HTMLElement = fixture.nativeElement;
     const tema = el.querySelector<HTMLInputElement>('#tema')!;
@@ -106,8 +81,6 @@ describe('App', () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     http.expectOne('/api/status').flush({ iaConfigurada: false, modelo: 'x' });
-    responderConsultas();
-    await fixture.whenStable();
 
     const el: HTMLElement = fixture.nativeElement;
     const tema = el.querySelector<HTMLInputElement>('#tema')!;
@@ -132,8 +105,6 @@ describe('App', () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     http.expectOne('/api/status').flush({ iaConfigurada: true, modelo: 'x' });
-    responderConsultas();
-    await fixture.whenStable();
 
     const el: HTMLElement = fixture.nativeElement;
     preencherEEnviar(el, 'Tema', 'Texto curto demais.');
@@ -143,12 +114,10 @@ describe('App', () => {
     expect(el.querySelector('.campo-erro')!.textContent).toContain('muito curto');
   });
 
-  it('compara a reescrita na sessão e não restaura dados privados ao recriar', async () => {
+  it('compara a reescrita com a avaliação anterior do mesmo tema e lembra dela ao recarregar', async () => {
     let fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     http.expectOne('/api/status').flush({ iaConfigurada: true, modelo: 'x' });
-    responderConsultas();
-    await fixture.whenStable();
     let el: HTMLElement = fixture.nativeElement;
 
     preencherEEnviar(el, 'Desinformação', TEXTO);
@@ -171,33 +140,28 @@ describe('App', () => {
     expect(el.querySelectorAll('app-cartao-competencia')[4].querySelector('app-variacao-nota')!.textContent)
       .toContain('+40');
 
-    // Recriar a tela não restaura redações privadas do navegador.
+    // Recarregar a página mostra de novo a última avaliação, sem nova chamada à API.
     fixture.destroy();
     fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     http.expectOne('/api/status').flush({ iaConfigurada: true, modelo: 'x' });
-    responderConsultas();
-    await fixture.whenStable();
     await fixture.whenStable();
     el = fixture.nativeElement;
 
-    expect(el.querySelector('.nota-numero')).toBeNull();
-    expect(el.querySelector('.comparacao')).toBeNull();
+    expect(el.querySelector('.nota-numero')!.textContent).toContain('680');
+    expect(el.querySelector('.comparacao')!.textContent).toContain('+40');
     http.expectNone('/api/avaliacoes');
   });
 
-  it('remove o rascunho legado por privacidade', async () => {
+  it('restaura o rascunho salvo', async () => {
     localStorage.setItem('corretor-enem:rascunho', JSON.stringify({ tema: 'Tema salvo', texto: 'Texto salvo' }));
 
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     http.expectOne('/api/status').flush({ iaConfigurada: true, modelo: 'x' });
-    responderConsultas();
-    await fixture.whenStable();
 
     const el: HTMLElement = fixture.nativeElement;
-    expect(el.querySelector<HTMLInputElement>('#tema')!.value).toBe('');
-    expect(el.querySelector<HTMLTextAreaElement>('#texto')!.value).toBe('');
-    expect(localStorage.getItem('corretor-enem:rascunho')).toBeNull();
+    expect(el.querySelector<HTMLInputElement>('#tema')!.value).toBe('Tema salvo');
+    expect(el.querySelector<HTMLTextAreaElement>('#texto')!.value).toBe('Texto salvo');
   });
 });

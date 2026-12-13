@@ -6,12 +6,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.Duration;
-import org.springframework.security.oauth2.jwt.Jwt;
-import org.springframework.web.method.support.HandlerMethodArgumentResolver;
-import org.springframework.core.MethodParameter;
-import org.springframework.web.context.request.NativeWebRequest;
-import org.springframework.web.method.support.ModelAndViewContainer;
-import org.springframework.web.bind.support.WebDataBinderFactory;
 import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -59,15 +53,6 @@ class AvaliacaoControllerTest {
                 "modelo-teste", 300, 6000);
         OpenAiProperties props = new OpenAiProperties("sk-teste", "modelo-teste", "http://localhost", Duration.ofSeconds(5));
         mockMvc = MockMvcBuilders.standaloneSetup(new AvaliacaoController(service, props, limiteDeUso))
-                .setCustomArgumentResolvers(new HandlerMethodArgumentResolver() {
-                    public boolean supportsParameter(MethodParameter p) { return p.getParameterType() == Jwt.class; }
-                    public Object resolveArgument(MethodParameter p, ModelAndViewContainer m,
-                            NativeWebRequest r, WebDataBinderFactory f) {
-                        String usuario = r.getHeader("X-Test-User");
-                        return Jwt.withTokenValue("test-token").header("alg", "HS256")
-                                .subject(usuario == null ? "1" : usuario).build();
-                    }
-                })
                 .setControllerAdvice(new TratadorDeErros())
                 .build();
     }
@@ -126,7 +111,7 @@ class AvaliacaoControllerTest {
     }
 
     @Test
-    void devolve429QuandoOLimitePorUsuarioEhAtingido() throws Exception {
+    void devolve429QuandoOLimitePorIpEhAtingido() throws Exception {
         limiteDeUso = new LimiteDeUso(1, 1000);
         montar();
         String corpo = json.writeValueAsString(new AvaliacaoRequest("Tema", TEXTO));
@@ -140,7 +125,7 @@ class AvaliacaoControllerTest {
                 .andExpect(jsonPath("$.mensagem").value(
                         "Você atingiu o limite de 1 avaliação por hora. Tente de novo em 60 minutos."));
         mockMvc.perform(post("/api/avaliacoes").contentType(MediaType.APPLICATION_JSON).content(corpo)
-                        .header("X-Forwarded-For", "200.2.2.2").header("X-Test-User", "2"))
+                        .header("X-Forwarded-For", "200.2.2.2"))
                 .andExpect(status().isOk());
     }
 

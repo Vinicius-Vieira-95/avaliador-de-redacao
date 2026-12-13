@@ -36,7 +36,6 @@ class OpenAiAvaliadorTest {
     private final Deque<Resposta> respostas = new ArrayDeque<>();
     private final AtomicInteger chamadas = new AtomicInteger();
     private HttpServer servidor;
-    private String corpoRequisicao;
     private OpenAiAvaliador avaliador;
 
     @BeforeEach
@@ -44,7 +43,6 @@ class OpenAiAvaliadorTest {
         servidor = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
         servidor.createContext("/chat/completions", troca -> {
             chamadas.incrementAndGet();
-            corpoRequisicao = new String(troca.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
             Resposta resposta = respostas.isEmpty() ? new Resposta(500, "{}") : respostas.poll();
             byte[] corpo = resposta.corpo().getBytes(StandardCharsets.UTF_8);
             troca.getResponseHeaders().add("Content-Type", "application/json");
@@ -79,7 +77,6 @@ class OpenAiAvaliadorTest {
         AvaliacaoIA avaliacao = avaliador.avaliar("Tema", "Texto");
 
         assertEquals(160, avaliacao.competencias().getFirst().nota());
-        assertTrue(corpoRequisicao.contains("\"max_completion_tokens\":8192"));
         assertEquals(1, chamadas.get());
     }
 

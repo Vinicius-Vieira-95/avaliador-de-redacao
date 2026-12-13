@@ -18,8 +18,8 @@ export interface AvaliacaoSalva {
 
 function ler<T>(chave: string): T | null {
   try {
-    localStorage.removeItem(chave);
-    return null;
+    const valor = localStorage.getItem(chave);
+    return valor ? (JSON.parse(valor) as T) : null;
   } catch {
     return null;
   }
@@ -27,8 +27,7 @@ function ler<T>(chave: string): T | null {
 
 function gravar(chave: string, valor: unknown): void {
   try {
-    localStorage.removeItem(chave);
-    void valor;
+    localStorage.setItem(chave, JSON.stringify(valor));
   } catch {
     // Sem armazenamento disponível: ignora.
   }

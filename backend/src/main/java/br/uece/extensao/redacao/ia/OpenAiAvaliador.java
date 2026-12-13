@@ -1,8 +1,6 @@
 package br.uece.extensao.redacao.ia;
 
 import java.io.IOException;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -45,19 +43,8 @@ public class OpenAiAvaliador implements AvaliadorIA {
     private final RestClient restClient;
     private final String promptSistema;
     private final Map<String, Object> schemaAvaliacao;
-    private final MonitorConsumoIA monitor;
-    private final int maxCompletionTokens;
 
     public OpenAiAvaliador(OpenAiProperties properties, JsonMapper jsonMapper) {
-        this(properties, jsonMapper, new MonitorConsumoIA("", "", "", ""), 8192);
-    }
-
-    @Autowired
-    public OpenAiAvaliador(OpenAiProperties properties, JsonMapper jsonMapper, MonitorConsumoIA monitor,
-            @Value("${openai.max-completion-tokens:8192}") int maxCompletionTokens) {
-        if (maxCompletionTokens <= 0) throw new IllegalArgumentException("max-completion-tokens deve ser positivo");
-        this.monitor = monitor;
-        this.maxCompletionTokens = maxCompletionTokens;
         this.properties = properties;
         this.jsonMapper = jsonMapper;
         this.promptSistema = lerRecurso("ia/prompt-sistema.txt");
@@ -83,7 +70,6 @@ public class OpenAiAvaliador implements AvaliadorIA {
 
         Map<String, Object> corpo = Map.of(
                 "model", properties.model(),
-                "max_completion_tokens", maxCompletionTokens,
                 "messages", List.of(
                         Map.of("role", "system", "content", promptSistema),
                         Map.of("role", "user", "content", montarMensagemUsuario(tema, texto))),
@@ -94,9 +80,7 @@ public class OpenAiAvaliador implements AvaliadorIA {
                                 "strict", true,
                                 "schema", schemaAvaliacao)));
 
-        RespostaChat resposta = chamar(corpo);
-        monitor.registrar(properties.model(), resposta == null ? null : resposta.usage());
-        return extrairAvaliacao(resposta);
+        return extrairAvaliacao(chamar(corpo));
     }
 
     /** Envia a requisição, repetindo uma vez se a OpenAI estiver momentaneamente instável (HTTP 5xx). */
@@ -110,7 +94,8 @@ public class OpenAiAvaliador implements AvaliadorIA {
                         .retrieve()
                         .body(RespostaChat.class);
             } catch (RestClientResponseException e) {
-                log.error("OpenAI respondeu {} (tentativa {}); consumo desconhecido", e.getStatusCode(), tentativa);
+                log.error("OpenAI respondeu {} (tentativa {}): {}", e.getStatusCode(), tentativa,
+                        e.getResponseBodyAsString());
                 if (e.getStatusCode().is5xxServerError() && tentativa < MAX_TENTATIVAS) {
                     aguardar(ESPERA_ENTRE_TENTATIVAS);
                     continue;
@@ -118,7 +103,7 @@ public class OpenAiAvaliador implements AvaliadorIA {
                 throw new IAIndisponivelException(mensagemDeErro(e.getStatusCode().value(), e.getResponseBodyAsString()), e);
             } catch (RestClientException e) {
                 // Inclui timeouts: repetir faria o estudante esperar o dobro, então falha logo.
-                log.error("Falha ao chamar a OpenAI; consumo desconhecido ({})", e.getClass().getSimpleName());
+                log.error("Falha ao chamar a OpenAI", e);
                 throw new IAIndisponivelException("Não foi possível contatar o serviço de IA. Tente novamente.", e);
             }
         }
@@ -153,7 +138,7 @@ public class OpenAiAvaliador implements AvaliadorIA {
         try {
             return jsonMapper.readValue(mensagem.content(), AvaliacaoIA.class);
         } catch (JacksonException e) {
-            log.error("Resposta da IA fora do formato esperado");
+            log.error("Resposta da IA fora do formato esperado: {}", mensagem.content(), e);
             throw new IAIndisponivelException("O serviço de IA devolveu uma resposta em formato inesperado.", e);
         }
     }
@@ -197,7 +182,7 @@ public class OpenAiAvaliador implements AvaliadorIA {
 
     // Apenas os campos usados da resposta de /chat/completions.
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record RespostaChat(List<Escolha> choices, MonitorConsumoIA.Uso usage) {
+    record RespostaChat(List<Escolha> choices) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
