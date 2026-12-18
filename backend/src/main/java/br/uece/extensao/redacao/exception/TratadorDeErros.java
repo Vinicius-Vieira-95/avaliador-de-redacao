@@ -43,6 +43,11 @@ public class TratadorDeErros {
         return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(new ErroResponse(e.getMessage()));
     }
 
+    @ExceptionHandler(LimiteExcedidoException.class)
+    public ResponseEntity<ErroResponse> limiteExcedido(LimiteExcedidoException e) {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).body(new ErroResponse(e.getMessage()));
+    }
+
     /**
      * Garante que qualquer outra falha também chegue ao front no formato {@code { "mensagem": ... }}.
      * Exceções do próprio Spring (rota inexistente, método não suportado...) mantêm o status delas.

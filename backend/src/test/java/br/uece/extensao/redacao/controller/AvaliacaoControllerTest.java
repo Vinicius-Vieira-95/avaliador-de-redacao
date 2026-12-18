@@ -24,6 +24,7 @@ import br.uece.extensao.redacao.ia.AvaliacaoIA;
 import br.uece.extensao.redacao.ia.AvaliacaoIA.CompetenciaIA;
 import br.uece.extensao.redacao.ia.AvaliadorIA;
 import br.uece.extensao.redacao.service.AvaliacaoService;
+import br.uece.extensao.redacao.service.LimiteDeUso;
 
 class AvaliacaoControllerTest {
 
@@ -31,10 +32,12 @@ class AvaliacaoControllerTest {
 
     private final JsonMapper json = new JsonMapper();
     private AvaliadorIA avaliadorIA;
+    private LimiteDeUso limiteDeUso;
     private MockMvc mockMvc;
 
     @BeforeEach
     void configurar() {
+        limiteDeUso = new LimiteDeUso(100, 1000);
         avaliadorIA = (tema, texto) -> new AvaliacaoIA(false, "", List.of(
                 new CompetenciaIA(1, 160, "j", List.of(), List.of()),
                 new CompetenciaIA(2, 120, "j", List.of(), List.of()),
@@ -49,7 +52,7 @@ class AvaliacaoControllerTest {
         AvaliacaoService service = new AvaliacaoService((tema, texto) -> avaliadorIA.avaliar(tema, texto),
                 "modelo-teste", 300, 6000);
         OpenAiProperties props = new OpenAiProperties("sk-teste", "modelo-teste", "http://localhost", Duration.ofSeconds(5));
-        mockMvc = MockMvcBuilders.standaloneSetup(new AvaliacaoController(service, props))
+        mockMvc = MockMvcBuilders.standaloneSetup(new AvaliacaoController(service, props, limiteDeUso))
                 .setControllerAdvice(new TratadorDeErros())
                 .build();
     }
@@ -105,6 +108,38 @@ class AvaliacaoControllerTest {
         mockMvc.perform(get("/api/avaliacoes"))
                 .andExpect(status().isMethodNotAllowed())
                 .andExpect(jsonPath("$.mensagem").exists());
+    }
+
+    @Test
+    void devolve429QuandoOLimitePorIpEhAtingido() throws Exception {
+        limiteDeUso = new LimiteDeUso(1, 1000);
+        montar();
+        String corpo = json.writeValueAsString(new AvaliacaoRequest("Tema", TEXTO));
+
+        mockMvc.perform(post("/api/avaliacoes").contentType(MediaType.APPLICATION_JSON).content(corpo)
+                        .header("X-Forwarded-For", "200.1.1.1, 10.0.0.1"))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/avaliacoes").contentType(MediaType.APPLICATION_JSON).content(corpo)
+                        .header("X-Forwarded-For", "200.1.1.1, 10.0.0.2"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.mensagem").value(
+                        "Você atingiu o limite de 1 avaliação por hora. Tente de novo em 60 minutos."));
+        mockMvc.perform(post("/api/avaliacoes").contentType(MediaType.APPLICATION_JSON).content(corpo)
+                        .header("X-Forwarded-For", "200.2.2.2"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void textoCurtoNaoConsomeOLimite() throws Exception {
+        limiteDeUso = new LimiteDeUso(1, 1000);
+        montar();
+
+        mockMvc.perform(post("/api/avaliacoes").contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(new AvaliacaoRequest("Tema", "curto demais"))))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/api/avaliacoes").contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(new AvaliacaoRequest("Tema", TEXTO))))
+                .andExpect(status().isOk());
     }
 
     @Test

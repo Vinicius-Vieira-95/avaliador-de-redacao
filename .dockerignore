@@ -1,0 +1,10 @@
+.git
+**/node_modules
+frontend/dist
+frontend/.angular
+backend/build
+backend/.gradle
+**/application-local.properties
+.env
+.idea
+.vscode

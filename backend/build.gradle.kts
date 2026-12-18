@@ -30,3 +30,8 @@ dependencies {
 tasks.withType<Test> {
     useJUnitPlatform()
 }
+
+// Nome fixo do .jar executável, usado pelo Dockerfile.
+tasks.bootJar {
+    archiveFileName = "app.jar"
+}
