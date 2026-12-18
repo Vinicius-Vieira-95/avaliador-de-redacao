@@ -12,6 +12,7 @@ import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -35,6 +36,7 @@ class OpenAiAvaliadorTest {
 
     private final Deque<Resposta> respostas = new ArrayDeque<>();
     private final AtomicInteger chamadas = new AtomicInteger();
+    private final AtomicReference<String> autorizacao = new AtomicReference<>();
     private HttpServer servidor;
     private OpenAiAvaliador avaliador;
 
@@ -43,6 +45,7 @@ class OpenAiAvaliadorTest {
         servidor = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
         servidor.createContext("/chat/completions", troca -> {
             chamadas.incrementAndGet();
+            autorizacao.set(troca.getRequestHeaders().getFirst("Authorization"));
             Resposta resposta = respostas.isEmpty() ? new Resposta(500, "{}") : respostas.poll();
             byte[] corpo = resposta.corpo().getBytes(StandardCharsets.UTF_8);
             troca.getResponseHeaders().add("Content-Type", "application/json");
@@ -55,7 +58,7 @@ class OpenAiAvaliadorTest {
 
         String baseUrl = "http://localhost:" + servidor.getAddress().getPort();
         avaliador = new OpenAiAvaliador(
-                new OpenAiProperties("sk-teste", "modelo-teste", baseUrl, Duration.ofSeconds(5)), new JsonMapper());
+                new OpenAiProperties("  \"sk-teste\"  ", "modelo-teste", baseUrl, Duration.ofSeconds(5)), new JsonMapper());
     }
 
     @AfterEach
@@ -77,7 +80,20 @@ class OpenAiAvaliadorTest {
         AvaliacaoIA avaliacao = avaliador.avaliar("Tema", "Texto");
 
         assertEquals(160, avaliacao.competencias().getFirst().nota());
+        assertEquals("Bearer sk-teste", autorizacao.get());
         assertEquals(1, chamadas.get());
+    }
+
+    @Test
+    void naoChamaOpenAiSemChave() {
+        OpenAiAvaliador semChave = new OpenAiAvaliador(
+                new OpenAiProperties("", "modelo-teste", "http://localhost:" + servidor.getAddress().getPort(),
+                        Duration.ofSeconds(5)), new JsonMapper());
+
+        IAIndisponivelException erro = assertThrows(IAIndisponivelException.class,
+                () -> semChave.avaliar("Tema", "Texto"));
+        assertTrue(erro.getMessage().contains("não foi configurada"));
+        assertEquals(0, chamadas.get());
     }
 
     @Test
@@ -98,7 +114,7 @@ class OpenAiAvaliadorTest {
         IAIndisponivelException erro = assertThrows(IAIndisponivelException.class,
                 () -> avaliador.avaliar("Tema", "Texto"));
 
-        assertTrue(erro.getMessage().contains("inválida"));
+        assertTrue(erro.getMessage().contains("HTTP 401"));
         assertEquals(1, chamadas.get());
     }
 

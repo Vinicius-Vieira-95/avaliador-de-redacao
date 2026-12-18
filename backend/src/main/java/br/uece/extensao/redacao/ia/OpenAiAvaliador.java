@@ -11,7 +11,6 @@ import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.io.ClassPathResource;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
@@ -57,7 +56,6 @@ public class OpenAiAvaliador implements AvaliadorIA {
         this.restClient = RestClient.builder()
                 .baseUrl(properties.baseUrl())
                 .requestFactory(requestFactory)
-                .defaultHeader(HttpHeaders.AUTHORIZATION, "Bearer " + properties.apiKey())
                 .build();
     }
 
@@ -89,13 +87,14 @@ public class OpenAiAvaliador implements AvaliadorIA {
             try {
                 return restClient.post()
                         .uri("/chat/completions")
+                        .headers(headers -> headers.setBearerAuth(properties.apiKey()))
                         .contentType(MediaType.APPLICATION_JSON)
                         .body(corpo)
                         .retrieve()
                         .body(RespostaChat.class);
             } catch (RestClientResponseException e) {
-                log.error("OpenAI respondeu {} (tentativa {}): {}", e.getStatusCode(), tentativa,
-                        e.getResponseBodyAsString());
+                // Não registre o corpo do erro: respostas de autenticação podem conter parte da chave.
+                log.error("OpenAI respondeu {} (tentativa {})", e.getStatusCode(), tentativa);
                 if (e.getStatusCode().is5xxServerError() && tentativa < MAX_TENTATIVAS) {
                     aguardar(ESPERA_ENTRE_TENTATIVAS);
                     continue;
@@ -158,7 +157,7 @@ public class OpenAiAvaliador implements AvaliadorIA {
     static String mensagemDeErro(int status, String corpoResposta) {
         boolean semCreditos = corpoResposta != null && corpoResposta.contains("insufficient_quota");
         return switch (status) {
-            case 401 -> "A chave da OpenAI é inválida. Verifique a variável OPENAI_API_KEY.";
+            case 401 -> "A OpenAI rejeitou a chave configurada (HTTP 401). Verifique se a variável OPENAI_API_KEY contém uma chave válida e reinicie o backend.";
             case 404 -> "O modelo configurado não foi encontrado. Verifique a variável OPENAI_MODEL.";
             case 429 -> semCreditos
                     ? "A conta da OpenAI está sem créditos. Adicione créditos em platform.openai.com e tente de novo."

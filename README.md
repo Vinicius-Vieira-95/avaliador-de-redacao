@@ -49,6 +49,15 @@ $env:OPENAI_API_KEY="sk-..."
 .\gradlew.bat bootRun
 ```
 
+### Diagnóstico da chave OpenAI
+
+- Depois de alterar a variável, reinicie o processo Java (ou faça um novo deploy no Render).
+- No PowerShell, confirme se a variável existe no terminal que inicia o backend, sem mostrar o segredo: `if ($env:OPENAI_API_KEY) { "Configurada" } else { "Ausente" }`.
+- No IntelliJ, coloque `OPENAI_API_KEY` em Environment variables na configuração de execução do backend.
+- No Render, configure a variável no serviço que executa o backend, em Environment; use somente o valor da chave, sem o prefixo `Bearer`.
+- Consulte `GET /api/status`: `iaConfigurada: false` indica ausência ou placeholder; `true` indica presença de uma chave, não que ela seja válida.
+- Se a OpenAI responder HTTP 401, a chave foi rejeitada. Confira se ela ainda está ativa e se o backend recebeu o valor correto. Não publique nem imprima a chave em logs.
+
 **2. Frontend** (porta 4200)
 
 ```bash
